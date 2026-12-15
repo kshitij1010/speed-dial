@@ -1,0 +1,47 @@
+# Secrets and local env
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+# Exception: demo trap repo ships FAKE placeholder secrets on purpose
+!demo/trap-repo/.env
+!demo/trap-repo/.env.example
+
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Tooling / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs and local latency dumps
+*.log
+logs/
+.tmp/
+.cache/
+
+# Claude / Nexus local overrides (never commit machine-specific secrets)
+.claude/settings.local.json
+
+# Eval outputs (keep fixtures; ignore generated reports)
+eval/out/
+reports/

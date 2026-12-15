@@ -1,0 +1,8 @@
+[project]
+name = "widget-sync"
+version = "0.0.0"
+description = "Demo trap repo for Speed Dial (not a real product)"
+requires-python = ">=3.11"
+
+[project.scripts]
+widget-sync = "widget_sync:main"
