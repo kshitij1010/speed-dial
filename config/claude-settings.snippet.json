@@ -1,0 +1,16 @@
+{
+  "_comment": "Snippet only — merge into Claude Code hooks config. Exact user vs project settings path TBD (see PLAN.md). Do not commit real API keys here.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "speed-dial"
+          }
+        ]
+      }
+    ]
+  }
+}

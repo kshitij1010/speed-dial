@@ -1,0 +1,26 @@
+---
+description: Speed Dial project architecture and buildathon scope
+globs:
+  - "**/*"
+---
+
+# Speed Dial
+
+Safety judge for Claude Code PreToolUse hooks. Indie Fireworks Ultra-fast Buildathon entry.
+
+## Architecture
+
+- Package: `speed_dial/` (hook, judge, config, types).
+- Integration: Claude Code PreToolUse only this week — stdin JSON in, deny JSON out, exit 0.
+- Judge: Fireworks chat completions with configurable `ultrafast` vs `standard` model IDs.
+- Eval: replay `fixtures/traces/`; report catch rate, false-stop rate, latency.
+- Build tool: Fireworks Nexus (`nexus claude`). Product judge uses the Inference API directly.
+
+## Rules for agents
+
+- Read `AGENTS.md` and `PLAN.md` before large changes. Respect the cut line.
+- Fail closed on timeout, errors, or low agreement. Never flip to fail-open for demos.
+- Log judge latency on every call. Do not claim tok/s or "faster" without measurements.
+- No cost-savings claims in README, comments meant for users, or demo scripts.
+- Prefer stubs + clear TODOs over invented Fireworks/Nexus behavior — see `docs/NEXUS.md`.
+- Keep diffs small; Python 3.11+; config via env + `config/default.toml`.

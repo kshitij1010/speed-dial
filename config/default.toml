@@ -1,0 +1,20 @@
+# Speed Dial defaults. Environment variables override these values.
+# See .env.example.
+
+[judge]
+# ultrafast | standard
+tier = "standard"
+samples = 3
+agreement_threshold = 0.67
+timeout_ms = 800
+
+[models]
+# Confirmed Fireworks model IDs (docs.fireworks.ai / serverless modes).
+ultrafast = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast"
+standard = "accounts/fireworks/models/deepseek-v4p1-flash-1017"
+
+[api]
+base_url = "https://api.fireworks.ai/inference/v1"
+
+[logging]
+latency_log = "./logs/latency.jsonl"
