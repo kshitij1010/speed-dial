@@ -4,26 +4,25 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "speed-dial"
-version = "0.0.1"
+version = "0.1.0"
 description = "Ultra-fast safety judge for Claude Code PreToolUse hooks"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "KJ" }]
 dependencies = [
-  # OpenAI-compatible client for Fireworks Inference API (wire up during implementation)
   "openai>=1.40.0",
-  "tomli>=2.0.0; python_version < '3.11'",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
 
 [project.scripts]
-speed-dial = "speed_dial.hook:main"
+speed-dial = "speed_dial.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["speed_dial*", "eval*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]

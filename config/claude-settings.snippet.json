@@ -1,5 +1,5 @@
 {
-  "_comment": "Snippet only — merge into Claude Code hooks config. Exact user vs project settings path TBD (see PLAN.md). Do not commit real API keys here.",
+  "_comment": "Merge the hooks block into ~/.claude/settings.json (user scope) or .claude/settings.json (project scope). Point command at an absolute path to the speed-dial console script or `python -m speed_dial`. Do not put API keys in this file — use the environment / .env loaded by your shell.",
   "hooks": {
     "PreToolUse": [
       {

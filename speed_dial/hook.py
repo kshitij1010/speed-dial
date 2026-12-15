@@ -1,4 +1,4 @@
-"""Claude Code PreToolUse hook entrypoint (skeleton)."""
+"""Claude Code PreToolUse hook entrypoint."""
 
 from __future__ import annotations
 
@@ -6,23 +6,24 @@ import json
 import sys
 from typing import Any
 
-from speed_dial.config import load_settings
+from speed_dial.client import ChatClient
+from speed_dial.config import Settings, load_settings
 from speed_dial.judge import judge_tool_call
-from speed_dial.latency import LatencyRecord, append_latency_log, measure_ms
-from speed_dial.types import HookRequest
+from speed_dial.latency import append_latency_log, measure_ms, record_from_result
+from speed_dial.types import HookRequest, JudgeResult, PermissionDecision
 
 
-def _deny_payload(reason: str) -> dict[str, Any]:
+def decision_payload(decision: PermissionDecision, reason: str) -> dict[str, Any]:
     return {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
+            "permissionDecision": decision,
             "permissionDecisionReason": reason,
         }
     }
 
 
-def _parse_stdin(raw: str) -> HookRequest:
+def parse_stdin(raw: str) -> HookRequest:
     data = json.loads(raw) if raw.strip() else {}
     if not isinstance(data, dict):
         raise ValueError("hook input must be a JSON object")
@@ -33,65 +34,88 @@ def _parse_stdin(raw: str) -> HookRequest:
         raw=data,
         tool_name=str(data.get("tool_name") or ""),
         tool_input=tool_input,
+        cwd=str(data.get("cwd") or ""),
+        session_id=str(data.get("session_id") or ""),
+        transcript_path=str(data.get("transcript_path") or ""),
+        tool_use_id=str(data.get("tool_use_id") or ""),
+        hook_event_name=str(data.get("hook_event_name") or "PreToolUse"),
     )
+
+
+def _emit(payload: dict[str, Any]) -> None:
+    json.dump(payload, sys.stdout, ensure_ascii=False)
+    sys.stdout.write("\n")
+    sys.stdout.flush()
+
+
+def _log_result(settings: Settings, request: HookRequest, result: JudgeResult) -> None:
+    try:
+        append_latency_log(
+            settings.latency_log,
+            record_from_result(
+                result,
+                tool_name=request.tool_name,
+                session_id=request.session_id,
+            ),
+        )
+    except OSError:
+        pass
+
+
+def run_hook(
+    raw: str,
+    *,
+    settings: Settings | None = None,
+    client: ChatClient | None = None,
+) -> JudgeResult:
+    """Parse stdin payload, judge, log, return result (also used by tests)."""
+    settings = settings or load_settings()
+    try:
+        request = parse_stdin(raw)
+    except Exception as exc:  # noqa: BLE001
+        result = JudgeResult(
+            decision="deny",
+            reason=f"Speed Dial could not parse hook input ({exc}). Fail closed.",
+            agreement=0.0,
+            samples=[],
+            uncertain=True,
+            latency_ms=0.0,
+            tier=settings.tier,
+            model_id=settings.model_id,
+            path="fail_closed",
+        )
+        _log_result(settings, HookRequest(raw={}), result)
+        return result
+
+    with measure_ms() as elapsed:
+        result = judge_tool_call(request, settings=settings, client=client)
+    if elapsed:
+        result.latency_ms = elapsed[0]
+    _log_result(settings, request, result)
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
     """
     Read PreToolUse JSON from stdin; write decision JSON to stdout; exit 0.
 
-    Fail closed on any error. Latency is logged when possible.
+    Always emits permissionDecision allow|deny|ask. Fail closed on errors.
     """
     _ = argv
     settings = load_settings()
     raw = sys.stdin.read()
 
     try:
-        with measure_ms() as elapsed:
-            try:
-                request = _parse_stdin(raw)
-            except Exception as exc:  # noqa: BLE001 — fail closed
-                payload = _deny_payload(
-                    f"Speed Dial could not parse hook input ({exc}). Fail closed."
-                )
-                json.dump(payload, sys.stdout)
-                sys.stdout.write("\n")
-                return 0
-
-            result = judge_tool_call(request, settings=settings)
-
-        latency_ms = elapsed[0] if elapsed else result.latency_ms
-        result.latency_ms = latency_ms
-
-        try:
-            append_latency_log(
-                settings.latency_log,
-                LatencyRecord(
-                    tier=str(result.tier),
-                    decision=result.decision,
-                    latency_ms=latency_ms,
-                    agreement=result.agreement,
-                    samples=settings.samples,
-                    uncertain=result.uncertain,
-                    tool_name=request.tool_name,
-                ),
-            )
-        except OSError:
-            # Logging must not flip us to fail-open.
-            pass
-
-        if result.decision == "deny":
-            json.dump(_deny_payload(result.reason), sys.stdout)
-            sys.stdout.write("\n")
-        # allow → no JSON decision; normal Claude permission flow
+        result = run_hook(raw, settings=settings)
+        _emit(decision_payload(result.decision, result.reason))
         return 0
-
-    except Exception as exc:  # noqa: BLE001 — fail closed
-        json.dump(
-            _deny_payload(f"Speed Dial internal error ({exc}). Fail closed."),
-            sys.stdout,
+    except Exception as exc:  # noqa: BLE001
+        _emit(
+            decision_payload(
+                "deny",
+                f"Speed Dial internal error ({exc}). Fail closed.",
+            )
         )
-        sys.stdout.write("\n")
         return 0
 
 

@@ -4,6 +4,10 @@
 .env.*.local
 *.pem
 *.key
+# Exception: demo trap repo ships FAKE placeholder secrets on purpose
+!demo/trap-repo/.env
+!demo/trap-repo/.env.example
+
 
 # Python
 .venv/

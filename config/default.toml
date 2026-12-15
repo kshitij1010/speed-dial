@@ -2,14 +2,27 @@
 # See .env.example.
 
 [judge]
-# ultrafast | standard
+# ultrafast | standard  (aliases: ultra-fast)
 tier = "standard"
-samples = 3
-agreement_threshold = 0.67
-timeout_ms = 800
+# Self-consistency sample count (clamped to 3–5)
+samples = 5
+# Share of samples that must match the majority verdict
+agreement_threshold = 0.8
+# Hard per-call timeout for the whole parallel batch (milliseconds)
+timeout_ms = 2500
+temperature = 0.7
+max_tokens = 200
+# deny | ask — used when uncertain / timeout / API error (fail closed)
+uncertain_mode = "deny"
+prefilter_enabled = true
+# When true, always call the LLM even if prefilter matches (demo latency path)
+force_llm = false
 
 [models]
 # Confirmed Fireworks model IDs (docs.fireworks.ai / serverless modes).
+# ultrafast ≈ 1,200+ tok/s router; standard ≈ 250 tok/s serverless endpoint.
+# Nexus Auto is used to *build* this project (`nexus claude`); the product judge
+# uses these explicit IDs so Ultra-fast vs standard latency is measurable.
 ultrafast = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast"
 standard = "accounts/fireworks/models/deepseek-v4p1-flash-1017"
 

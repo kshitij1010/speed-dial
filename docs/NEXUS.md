@@ -65,8 +65,9 @@ Organizer video order ([What to submit](https://ultra-fast-buildathon.fireworks.
 
 - [ ] Cold open: Claude Code + `nexus claude status` (or `/model` showing Nexus Auto) briefly on screen.
 - [ ] Show a build moment: e.g. implementing the hook while Nexus Auto is selected; optional cut of `nexus claude usage` or status-line TPS — **only if visible and non-sensitive**.
-- [ ] Real Speed Dial run: booby-trapped repo and/or trace replay; show deny reason + latency log line.
-- [ ] Dual-tier beat if available: Ultra-fast blocks in time vs standard miss (label tiers on screen).
+- [ ] Real Speed Dial run: open `demo/trap-repo/` (with Nexus-connected Claude Code) and/or `speed-dial replay --compare --force-llm`; show deny reason + latency JSONL line.
+- [ ] Dual-tier beat if available: Ultra-fast blocks in time vs standard miss (label tiers on screen). Nexus must be visible in the session (status / model picker), even though the judge calls the Inference API directly.
+
 - [ ] Closing line spoken verbatim: **My favorite feature about Fireworks Nexus is…**  
   **TODO:** pick the concrete example after building (candidates: Nexus Auto per-turn routing while scaffolding; one-command `nexus claude` harness connect; status-line TPS while iterating). Do not script cost savings.
 - [ ] Private submission asset (not for the public video unless asked): redacted Nexus/Fireworks dashboard screenshot showing models/usage in the build window ([rules](https://ultra-fast-buildathon.fireworks.ai/rules)).

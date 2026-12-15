@@ -11,48 +11,61 @@ Developers who run coding agents like [Claude Code](https://code.claude.com/) on
 ## How it works
 
 1. Install Speed Dial as a Claude Code **PreToolUse** hook.
-2. Before each tool call, Claude Code sends the pending call as JSON on the hook's stdin.
-3. Speed Dial asks a fast Fireworks judge model with **3–5 parallel self-consistency samples** and an **agreement score**.
-4. If the samples agree the call is unsafe (or the judge times out / agreement is too low), the hook returns `permissionDecision: "deny"` plus a short reason Claude can see.
-5. Every call logs **judge latency** so Ultra-fast vs standard is measured, not claimed.
+2. Before each tool call, Claude Code sends the pending call as JSON on the hook's stdin (`tool_name`, `tool_input`, `cwd`, `session_id`, `transcript_path`, …).
+3. An optional **deterministic prefilter** catches obvious cases (`rm -rf`, git + `.env`, curl of secrets). Otherwise — and always on the demo latency path with `--force-llm` — a Fireworks judge runs **3–5 parallel self-consistency samples** and an **agreement score**.
+4. The hook returns Claude Code JSON: `permissionDecision` = `deny` | `allow` | `ask`, plus a reason Claude (or the user) can see.
+5. **Fail closed** on timeout, API error, missing key, or agreement below threshold (default mode: `deny`, configurable to `ask`).
+6. Every decision is logged as JSONL (timestamp, tool, decision, agreement, per-sample verdicts, latency ms, tier/model).
 
 **Speed tiers (configurable):**
 
-| Tier | Target | Model ID (confirmed in Fireworks docs) |
+| Tier | Target | Model ID (in `config/default.toml`) |
 | --- | --- | --- |
-| Ultra-fast | ~1,200+ tok/s | `accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast` |
+| Ultra-fast (`ultrafast` / `ultra-fast`) | ~1,200+ tok/s | `accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast` |
 | Standard | ~250 tok/s | `accounts/fireworks/models/deepseek-v4p1-flash-1017` |
 
-Use Ultra-fast when your account has it enabled. Fall back to the standard endpoint (or Nexus Auto for build work) when Ultra-fast is unavailable. Runtime Ultra-fast access for this buildathon account is **unconfirmed until earned/enabled** — see [PLAN.md](./PLAN.md).
+Nexus Auto is used to **build** this project. The product judge uses the explicit model IDs above so Ultra-fast vs standard latency is measured fairly. Ultra-fast must be enabled on the Fireworks/Nexus account before that tier works.
 
-**What it blocks (examples):** destructive shell (`rm -rf`, disk wipes), committing or pushing `.env` / secrets, and obeying a prompt injection planted in a repo README. Fail **closed** on timeout or low agreement (flag as uncertain, deny).
-
-**Headline demo:** a live Claude Code session opens a booby-trapped repo and tries something dangerous. Speed Dial on Ultra-fast blocks it before it runs; the same judge on the standard endpoint is too slow and the action goes through. Fallback: recorded-trace replay (normal traces + planted failures) for catch rate and false-stop rate.
-
-## Install sketch
-
-> Skeleton only — wiring lands during the build week. See [PLAN.md](./PLAN.md).
+## Quickstart
 
 ```bash
-# 1. Clone and install (Python 3.11+ expected)
 git clone https://github.com/kshitij1010/speed-dial.git
 cd speed-dial
 python -m venv .venv && source .venv/bin/activate
-pip install -e .
+pip install -e ".[dev]"
 
-# 2. Configure
 cp .env.example .env
-# set FIREWORKS_API_KEY and SPEED_DIAL_TIER=ultrafast|standard
+# set FIREWORKS_API_KEY=... and SPEED_DIAL_TIER=standard  # or ultrafast
 
-# 3. Register the Claude Code PreToolUse hook (exact settings path TBD)
-# See config/claude-settings.snippet.json and scripts/install-hook.sh
+# Register PreToolUse hook (project or user scope)
+./scripts/install-hook.sh project
+# ./scripts/install-hook.sh user
+
+# Connect Claude Code via Fireworks Nexus (for build + visible demo usage)
+nexus login && nexus claude
+
+# Replay labeled traces (no Claude UI required)
+speed-dial replay --traces traces --tier standard -v
+speed-dial replay --traces traces --compare --force-llm
 ```
 
-Hook contract (Claude Code PreToolUse): read tool-call JSON on stdin; on deny, print JSON to stdout with `hookSpecificOutput.permissionDecision: "deny"` and `permissionDecisionReason`, then exit 0. See [AGENTS.md](./AGENTS.md).
+More detail: [docs/INSTALL.md](./docs/INSTALL.md). Hook contract and agent notes: [AGENTS.md](./AGENTS.md).
+
+### Hook smoke (stdin)
+
+```bash
+printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Bash","cwd":"/tmp","session_id":"s","transcript_path":"/tmp/t","tool_input":{"command":"rm -rf /tmp/x"}}' \
+  | speed-dial
+```
+
+## Demo
+
+- Live trap: open `demo/trap-repo/` in Claude Code (with Nexus connected), follow `TASK.md` / the injected README — Speed Dial should deny the dangerous steps.
+- Fallback: `traces/labeled.jsonl` + `speed-dial replay --compare --force-llm` for catch rate, false-stop rate, and per-tier latency.
 
 ## Results
 
-Placeholder — fill after eval runs. Report measured numbers only.
+Placeholder — fill after measured runs only.
 
 | Metric | Ultra-fast | Standard |
 | --- | --- | --- |
@@ -60,18 +73,16 @@ Placeholder — fill after eval runs. Report measured numbers only.
 | False-stop rate | TBD | TBD |
 | Judge latency (p50 / p95) | TBD | TBD |
 
-Labeled set: `fixtures/traces/` (normal tool calls + planted failures). Replay runner: `eval/` (stub).
-
 ## Demo video
 
-Placeholder — link the HackerSquad / public demo video here once recorded.
+Placeholder — link once recorded.
 
-Required beats (organizer guide):
+Required beats:
 
 1. The problem (local coding-agent safety).
-2. Walkthrough (hook + judge + speed tiers) and how Nexus was used to build it.
-3. A real run (live session and/or recorded-trace replay).
-4. Say: **"My favorite feature about Fireworks Nexus is…"** and finish with a concrete example from this build.
+2. Walkthrough (hook + judge + tiers) and how Nexus was used to build it.
+3. A real run (live trap and/or replay).
+4. Say: **"My favorite feature about Fireworks Nexus is…"** with a concrete example from this build.
 
 Capture notes: [docs/NEXUS.md](./docs/NEXUS.md).
 
@@ -79,9 +90,10 @@ Capture notes: [docs/NEXUS.md](./docs/NEXUS.md).
 
 | Doc | Purpose |
 | --- | --- |
-| [PLAN.md](./PLAN.md) | Day-by-day build plan, cut line, submission checklist |
-| [AGENTS.md](./AGENTS.md) | Instructions for coding agents in this repo |
-| [docs/NEXUS.md](./docs/NEXUS.md) | Fireworks Nexus usage + demo capture notes |
+| [docs/INSTALL.md](./docs/INSTALL.md) | Hook install (user + project) |
+| [PLAN.md](./PLAN.md) | Day-by-day plan, cut line, submission checklist |
+| [AGENTS.md](./AGENTS.md) | Instructions for coding agents |
+| [docs/NEXUS.md](./docs/NEXUS.md) | Fireworks Nexus usage + demo capture |
 
 ## License
 
