@@ -1,6 +1,6 @@
 # Speed Dial — Buildathon plan
 
-**Track:** Indie (solo) · **Builder:** KJ · **Deadline:** Sun Dec 20, 2026, 11:59 PM PT (Mon Dec 21, 07:59 UTC)  
+**Track:** Indie (solo) · **Builder:** KJ · **Deadline:** Sun Dec 20, 2026, 11:59 PM ET (8:59 PM PT; Mon Dec 21, 04:59 UTC)  
 **Constraint:** Solo build, tight timeline through the Sunday deadline. Scope stays small. Docs/scaffold first; ship a working hook + measured latency demo.
 
 Submissions open **Fri Dec 18**; HackerSquad intake required. Event site: https://ultra-fast-buildathon.fireworks.ai/
@@ -74,7 +74,7 @@ Deliverables:
 
 **Cut if behind:** freeze feature work; only eval + README numbers + video outline.
 
-### Sun Dec 20 — Submit by 11:59 PM PT
+### Sun Dec 20 — Submit by 11:59 PM ET (8:59 PM PT)
 
 Deliverables:
 
@@ -115,7 +115,7 @@ From [What to submit](https://ultra-fast-buildathon.fireworks.ai/what-to-submit)
   4. Spoken line: **"My favorite feature about Fireworks Nexus is…"** + concrete example from this build
 - [ ] **Builder + track info:** Indie, solo (KJ), coding agent (Claude Code via `nexus claude`), Nexus model option used while building
 - [ ] **Private Nexus usage proof:** redacted dashboard screenshot from the registered account (models / usage during build window). Organizers may ask for estimated savings in that private channel — **do not put cost-savings claims in the public README or demo script.**
-- [ ] Submit before **Sun Dec 20, 2026, 11:59 PM PT**
+- [ ] Submit before **Sun Dec 20, 2026, 11:59 PM ET (8:59 PM PT)**
 
 ---
 

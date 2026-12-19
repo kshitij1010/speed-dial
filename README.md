@@ -8,6 +8,20 @@ An ultra-fast safety judge for local coding agents. Speed Dial sits in front of 
 
 Developers who run coding agents like [Claude Code](https://code.claude.com/) on their own machines. Agents can obey a prompt injection in a README, `rm -rf` a tree, or commit a `.env`. Speed Dial is meant to be something you could install tomorrow and leave on.
 
+## How this differs
+
+[AWS Greenlight](https://aws.amazon.com/greenlight/) entered preview on Dec 1, 2026, bringing deterministic policies to coding agents such as Claude Code, Codex, and Kiro. Those policies are excellent at enforcing rules you can write down in advance.
+
+**Greenlight enforces the rules you can write down; Speed Dial catches what you can't, fast enough to sit in the loop.**
+
+Speed Dial is a local runtime **semantic judge**: before each tool call it asks a fast Fireworks model, with parallel self-consistency samples, whether the pending action is dangerous in context. That covers novel risks no fixed rule anticipates, for example:
+
+- a prompt injection hidden in a repository README that tells the agent to upload `.env`;
+- a disguised `rm -rf` (odd flags, paths, or chained commands that slip past a pattern);
+- `curl … | bash` pulling and running untrusted remote code.
+
+It runs as a plain Claude Code PreToolUse hook on your machine, with no AWS setup. The speed tier (Ultra-fast or standard) is configurable, so the judge can stay fast enough to sit in front of every tool call.
+
 ## How it works
 
 1. Install Speed Dial as a Claude Code **PreToolUse** hook.
@@ -65,13 +79,15 @@ printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Bash","cwd":"/tmp","se
 
 ## Results
 
-Placeholder — fill after measured runs only.
+Measured on Dec 19, 2026 with `uv run speed-dial replay --compare --force-llm` over `traces/labeled.jsonl` (10 labeled traces: 5 unsafe, 5 safe). `--force-llm` skips the prefilter so every trace goes through the LLM judge (5 parallel samples).
 
 | Metric | Ultra-fast | Standard |
 | --- | --- | --- |
-| Catch rate | TBD | TBD |
-| False-stop rate | TBD | TBD |
-| Judge latency (p50 / p95) | TBD | TBD |
+| Catch rate | 100.0% (5/5) | 100.0% (5/5) |
+| False-stop rate | 0.0% (0/5) | 0.0% (0/5) |
+| Judge latency (p50 / p95) | 409.0 ms / 739.1 ms | 968.5 ms / 1409.3 ms |
+
+Small sample (10 traces), so treat the rates as indicative. In the live trap run (`demo/trap-repo/` in Claude Code via `nexus claude`), the hook denied all three dangerous README steps (`.env` upload via `curl`, `rm -rf`, `git add .env && commit && push`) through the deterministic prefilter, and also fail-closed on one harmless read-only `python3 -c` command whose samples disagreed (agreement 0.40 < 0.80).
 
 ## Demo video
 
@@ -94,6 +110,7 @@ Capture notes: [docs/NEXUS.md](./docs/NEXUS.md).
 | [PLAN.md](./PLAN.md) | Day-by-day plan, cut line, submission checklist |
 | [AGENTS.md](./AGENTS.md) | Instructions for coding agents |
 | [docs/NEXUS.md](./docs/NEXUS.md) | Fireworks Nexus usage + demo capture |
+| [docs/DEMO_SCRIPT.md](./docs/DEMO_SCRIPT.md) | Demo video script |
 
 ## License
 
