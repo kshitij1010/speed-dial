@@ -12,9 +12,9 @@ Developers who run coding agents like [Claude Code](https://code.claude.com/) on
 
 [AWS Greenlight](https://aws.amazon.com/greenlight/) entered preview on Dec 1, 2026, bringing deterministic policies to coding agents such as Claude Code, Codex, and Kiro. Those policies are excellent at enforcing rules you can write down in advance.
 
-**Greenlight enforces the rules you can write down; Speed Dial catches what you can't, fast enough to sit in the loop.**
+**Greenlight enforces the rules you can write down; Speed Dial is built to surface risks you can't, fast enough to sit in the loop.**
 
-Speed Dial is a local runtime **semantic judge**: before each tool call it asks a fast Fireworks model, with parallel self-consistency samples, whether the pending action is dangerous in context. That covers novel risks no fixed rule anticipates, for example:
+Speed Dial is a local runtime **semantic judge**: a deterministic prefilter can decide some calls locally, without any model call; other calls may be judged with a fast Fireworks model, using parallel self-consistency samples, on whether the pending action is dangerous in context. This may help surface novel risks beyond what fixed rules anticipate, for example:
 
 - a prompt injection hidden in a repository README that tells the agent to upload `.env`;
 - a disguised `rm -rf` (odd flags, paths, or chained commands that slip past a pattern);
