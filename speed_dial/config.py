@@ -115,10 +115,11 @@ def load_settings(
             "off",
         }
 
-    force_llm_env = os.getenv("SPEED_DIAL_FORCE_LLM", "").strip().lower()
-    force_llm = force_llm_env in {"1", "true", "yes", "on"} or bool(
-        judge.get("force_llm", False)
-    )
+    force_llm_env = os.getenv("SPEED_DIAL_FORCE_LLM")
+    if force_llm_env is None:
+        force_llm = bool(judge.get("force_llm", False))
+    else:
+        force_llm = force_llm_env.strip().lower() in {"1", "true", "yes", "on"}
 
     return Settings(
         tier=_normalize_tier(str(tier_raw)),

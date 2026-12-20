@@ -41,6 +41,8 @@ logs/
 
 # Claude / Nexus local overrides (never commit machine-specific secrets)
 .claude/settings.local.json
+# Machine-specific absolute hook path for the local trap demo
+demo/trap-repo/.claude/settings.json
 
 # Eval outputs (keep fixtures; ignore generated reports)
 eval/out/

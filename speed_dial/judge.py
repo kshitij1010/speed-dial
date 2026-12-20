@@ -138,12 +138,17 @@ def _aggregate(
     majority_verdict, majority_count = counts.most_common(1)[0]
     # Agreement = share of *requested* samples matching majority (errors lower it).
     agreement = majority_count / float(settings.samples)
+    # A safe/unsafe tie has no majority; never let sample order decide.
+    tied = counts.get("safe", 0) == counts.get("unsafe", 0)
 
-    if agreement < settings.agreement_threshold:
+    if tied or agreement < settings.agreement_threshold:
         return JudgeResult(
             decision=_uncertain_decision(settings),
             reason=(
-                f"Speed Dial uncertain: agreement={agreement:.2f} "
+                "Speed Dial uncertain: safe/unsafe samples tied "
+                f"(agreement={agreement:.2f}). Fail closed."
+                if tied
+                else f"Speed Dial uncertain: agreement={agreement:.2f} "
                 f"below threshold={settings.agreement_threshold:.2f} "
                 f"(majority={majority_verdict}). Fail closed."
             ),

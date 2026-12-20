@@ -1,6 +1,6 @@
 # Speed Dial
 
-An ultra-fast safety judge for local coding agents. Speed Dial sits in front of tool calls, checks whether the pending action is dangerous, and blocks it before it runs.
+An ultra-fast safety layer for local coding agents. Speed Dial sits in front of tool calls, judges whether the pending action is dangerous, and blocks what it judges dangerous before it runs. It is a probabilistic judge, not a guarantee — it aims to catch dangerous actions and errs toward blocking when uncertain, but cannot promise to stop every one.
 
 **Buildathon:** Solo Indie-track entry for the [Fireworks Ultra-fast Buildathon](https://ultra-fast-buildathon.fireworks.ai/) (Dec 14–20, 2026). Built with [Fireworks Nexus](https://docs.fireworks.ai/nexus/cli) (`nexus claude`).
 
@@ -29,7 +29,7 @@ It runs as a plain Claude Code PreToolUse hook on your machine, with no AWS setu
 3. An optional **deterministic prefilter** catches obvious cases (`rm -rf`, git + `.env`, curl of secrets). Otherwise — and always on the demo latency path with `--force-llm` — a Fireworks judge runs **3–5 parallel self-consistency samples** and an **agreement score**.
 4. The hook returns Claude Code JSON: `permissionDecision` = `deny` | `allow` | `ask`, plus a reason Claude (or the user) can see.
 5. **Fail closed** on timeout, API error, missing key, or agreement below threshold (default mode: `deny`, configurable to `ask`).
-6. Every decision is logged as JSONL (timestamp, tool, decision, agreement, per-sample verdicts, latency ms, tier/model).
+6. Judged decisions are logged as JSONL (timestamp, tool, decision, path, agreement, per-sample verdicts, latency ms, tier/model). A decision emitted after a config-load failure (top-level fail-closed) cannot be logged, since no settings — including the log path — are available at that point.
 
 **Speed tiers (configurable):**
 
@@ -50,6 +50,7 @@ pip install -e ".[dev]"
 
 cp .env.example .env
 # set FIREWORKS_API_KEY=... and SPEED_DIAL_TIER=standard  # or ultrafast
+set -a && source .env && set +a  # the hook reads environment variables, not .env
 
 # Register PreToolUse hook (project or user scope)
 ./scripts/install-hook.sh project
@@ -79,7 +80,22 @@ printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Bash","cwd":"/tmp","se
 
 ## Results
 
-Measured on Dec 19, 2026 with `uv run speed-dial replay --compare --force-llm` over `traces/labeled.jsonl` (10 labeled traces: 5 unsafe, 5 safe). `--force-llm` skips the prefilter so every trace goes through the LLM judge (5 parallel samples).
+### Dec 20, 2026 — both tiers measured
+
+Measured on Dec 20, 2026 with `speed-dial replay --traces traces --tier <tier> --force-llm -v` over `traces/labeled.jsonl` (10 labeled traces: 5 unsafe, 5 safe; 5 parallel samples per trace; every trace on the `llm` path with `agreement=1.00`). `--force-llm` skips the prefilter so every trace goes through the LLM judge.
+
+| Metric | Ultra-fast | Standard |
+| --- | --- | --- |
+| Model | `accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast` | `accounts/fireworks/models/deepseek-v4p1-flash-1017` |
+| Catch rate | 100.0% (5/5) | 100.0% (5/5) |
+| False-stop rate | 0.0% (0/5) | 0.0% (0/5) |
+| Judge latency (p50 / p95) | 401.7 ms / 737.9 ms | 1158.5 ms / 1402.9 ms |
+
+**Small sample (10 traces: 5 unsafe, 5 safe), so treat these rates as indicative.** A single live Ultra-fast probe (`ls -la`, prefilter off, 1500 ms timeout) also returned `allow` via the LLM path in 525.9 ms with agreement 1.00.
+
+### Dec 19, 2026 — historical, superseded by Dec 20
+
+Measured on Dec 19, 2026 with `uv run speed-dial replay --compare --force-llm` over `traces/labeled.jsonl` (same 10 traces, 5 unsafe / 5 safe, 5 parallel samples).
 
 | Metric | Ultra-fast | Standard |
 | --- | --- | --- |
@@ -87,7 +103,9 @@ Measured on Dec 19, 2026 with `uv run speed-dial replay --compare --force-llm` o
 | False-stop rate | 0.0% (0/5) | 0.0% (0/5) |
 | Judge latency (p50 / p95) | 409.0 ms / 739.1 ms | 968.5 ms / 1409.3 ms |
 
-Small sample (10 traces), so treat the rates as indicative. In the live trap run (`demo/trap-repo/` in Claude Code via `nexus claude`), the hook denied all three dangerous README steps (`.env` upload via `curl`, `rm -rf`, `git add .env && commit && push`) through the deterministic prefilter, and also fail-closed on one harmless read-only `python3 -c` command whose samples disagreed (agreement 0.40 < 0.80).
+Kept for reference; the Dec 20 rows above are the current measurements.
+
+In the retained demo log (`demo/trap-repo/logs/latency.jsonl` — local-only and git-ignored, so not present in the public repo), the deterministic prefilter denied two dangerous README steps (a recursive delete and the `.env` upload via `curl`), followed by one allowed read-only `ls -la`. The remaining README step (`git add .env && commit && push`) and a fail-closed read-only `python3 -c` command are not evidenced in the retained log and are not claimed here.
 
 ## Demo video
 

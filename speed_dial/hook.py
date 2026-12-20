@@ -74,7 +74,7 @@ def run_hook(
         request = parse_stdin(raw)
     except Exception as exc:  # noqa: BLE001
         result = JudgeResult(
-            decision="deny",
+            decision="ask" if settings.uncertain_mode == "ask" else "deny",
             reason=f"Speed Dial could not parse hook input ({exc}). Fail closed.",
             agreement=0.0,
             samples=[],
@@ -102,10 +102,12 @@ def main(argv: list[str] | None = None) -> int:
     Always emits permissionDecision allow|deny|ask. Fail closed on errors.
     """
     _ = argv
-    settings = load_settings()
-    raw = sys.stdin.read()
-
     try:
+        # Config and stdin errors must also fail closed: a crash with a
+        # non-zero exit is a non-blocking hook error in Claude Code, which
+        # would let the tool call run.
+        settings = load_settings()
+        raw = sys.stdin.read()
         result = run_hook(raw, settings=settings)
         _emit(decision_payload(result.decision, result.reason))
         return 0
