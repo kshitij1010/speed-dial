@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Decision log explorer — Speed Dial field note</title>
+  <meta name="description" content="A local-only, browser-only viewer for Speed Dial decision JSONL logs. Nothing is uploaded or stored. Synthetic examples included.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="explorer.css">
+  <script src="explorer.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#explorer-main">Skip to content</a>
+
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="wordmark" href="index.html" aria-label="Speed Dial field note">
+        <svg class="wordmark-mark" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false">
+          <rect width="64" height="64" rx="10" fill="#18191b"/>
+          <path d="M12 44a20 20 0 0 1 40 0" fill="none" stroke="#4a473f" stroke-width="5" stroke-linecap="round"/>
+          <path d="M12 44a20 20 0 0 1 8.5-16.4" fill="none" stroke="#e2683c" stroke-width="5" stroke-linecap="round"/>
+          <path d="M32 44 43 30" stroke="#f1ece0" stroke-width="3.5" stroke-linecap="round"/>
+          <circle cx="32" cy="44" r="3.5" fill="#f1ece0"/>
+        </svg>
+        <span>Speed Dial</span>
+        <span class="wordmark-tag">Log explorer</span>
+      </a>
+      <nav aria-label="Sections">
+        <ul class="nav-list">
+          <li><a href="index.html">Field note</a></li>
+          <li><a href="index.html#method">Method</a></li>
+          <li><a class="nav-repo" href="https://github.com/kshitij1010/speed-dial">Repository&nbsp;↗</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="explorer-main">
+    <section class="explorer-head wrap" aria-labelledby="explorer-title">
+      <p class="dateline"><span>Local tool</span><span aria-hidden="true">·</span><span>browser-only inspection</span></p>
+      <h1 id="explorer-title" class="explorer-title">Decision log explorer</h1>
+      <p class="lede">
+        Inspect a Speed Dial decision log (<code>latency.jsonl</code>) in your browser: the decision, reason,
+        per-sample votes and latency, where present. The file is read locally with the browser’s file picker and
+        is never uploaded, stored or sent anywhere.
+      </p>
+      <p class="explorer-warn" role="note">
+        <strong>This is a viewer, not a protection tool.</strong> It does not run the judge, does not make decisions
+        and does not provide live protection. Log lines are best-effort records — a decision emitted after a
+        config-load failure is not logged, and append errors are suppressed.
+      </p>
+    </section>
+
+    <section class="wrap explorer-panel" aria-labelledby="load-title">
+      <h2 id="load-title" class="explorer-h2">Choose a log or load the synthetic examples</h2>
+
+      <div class="explorer-controls">
+        <div class="file-field">
+          <label for="log-file" class="file-label">Select a local <code>.jsonl</code> decision log</label>
+          <input id="log-file" class="file-input" type="file" accept=".jsonl,.json,.log,.txt,application/json,text/plain" aria-describedby="file-hint">
+          <p id="file-hint" class="file-hint">Read in this tab only. Nothing is uploaded. JSON Lines with one decision record per line.</p>
+        </div>
+        <div class="example-field">
+          <button id="load-examples" class="btn btn-solid" type="button">Load synthetic examples</button>
+          <button id="clear-log" class="btn btn-line" type="button">Clear</button>
+          <p class="file-hint">Synthetic examples are illustrative only — not recorded model results.</p>
+        </div>
+      </div>
+
+      <p id="explorer-status" class="explorer-status" role="status" aria-live="polite"></p>
+
+      <div id="explorer-summary" class="explorer-summary" hidden></div>
+
+      <div id="explorer-errors" class="explorer-errors" hidden></div>
+
+      <div id="explorer-records" class="explorer-records" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="colophon">
+    <div class="wrap colophon-inner">
+      <div>
+        <p class="colophon-brand">Speed Dial <span class="wordmark-tag">Log explorer</span></p>
+        <p class="colophon-note">Local safety hook for Claude Code · Fireworks Ultra-fast Buildathon entry · MIT license</p>
+      </div>
+      <ul class="colophon-links">
+        <li><a href="index.html">Field note</a></li>
+        <li><a href="https://github.com/kshitij1010/speed-dial">Repository ↗</a></li>
+      </ul>
+    </div>
+    <p class="wrap colophon-fine">Static page, no tracking, no external assets. Files you select stay on this device and are not persisted.</p>
+  </footer>
+</body>
+</html>
