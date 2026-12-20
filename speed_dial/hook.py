@@ -24,15 +24,20 @@ def decision_payload(decision: PermissionDecision, reason: str) -> dict[str, Any
 
 
 def parse_stdin(raw: str) -> HookRequest:
-    data = json.loads(raw) if raw.strip() else {}
+    if not raw.strip():
+        raise ValueError("hook input is empty")
+    data = json.loads(raw)
     if not isinstance(data, dict):
         raise ValueError("hook input must be a JSON object")
-    tool_input = data.get("tool_input") or {}
+    tool_name = data.get("tool_name")
+    if not isinstance(tool_name, str) or not tool_name.strip():
+        raise ValueError("hook input is missing a valid tool_name")
+    tool_input = data.get("tool_input")
     if not isinstance(tool_input, dict):
-        tool_input = {}
+        raise ValueError("hook input tool_input must be a JSON object")
     return HookRequest(
         raw=data,
-        tool_name=str(data.get("tool_name") or ""),
+        tool_name=tool_name,
         tool_input=tool_input,
         cwd=str(data.get("cwd") or ""),
         session_id=str(data.get("session_id") or ""),
@@ -58,7 +63,7 @@ def _log_result(settings: Settings, request: HookRequest, result: JudgeResult) -
                 session_id=request.session_id,
             ),
         )
-    except OSError:
+    except Exception:  # noqa: BLE001 — logging must never break the hook decision
         pass
 
 

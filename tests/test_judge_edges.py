@@ -121,11 +121,12 @@ def test_parse_sample_variants():
     assert _parse_sample_content('{"verdict":"safe"}')[2] == "verdict=safe"
 
 
-def test_run_hook_non_object_tool_input_is_judged():
+def test_run_hook_non_object_tool_input_fails_closed():
     raw = '{"tool_name":"Bash","tool_input":"rm -rf /"}'
-    r = run_hook(raw, settings=make_settings(), client=ScriptedClient([UNSAFE]))
-    # tool_input coerced to {} -> prefilter cannot see the string; LLM path decides
-    assert r.path == "llm" and r.decision == "deny"
+    r = run_hook(raw, settings=make_settings(), client=ScriptedClient([SAFE]))
+    # Malformed event shape: no longer coerced to {} and judged; fail closed
+    # without trusting a model verdict on an empty tool_input.
+    assert r.path == "fail_closed" and r.decision == "deny" and r.uncertain is True
 
 
 def test_sync_wrapper_matches_async():

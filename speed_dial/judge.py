@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import re
 import time
 from collections import Counter
@@ -35,6 +36,8 @@ _VALID_CATEGORIES = {
 
 def _parse_sample_content(content: str) -> tuple[Verdict | None, Category, str, str]:
     """Return (verdict, category, reason, raw) or verdict None on failure."""
+    if not isinstance(content, str):
+        return None, "other", "malformed judge response (non-string content)", ""
     raw = content.strip()
     data: dict[str, Any] | None = None
     try:
@@ -140,8 +143,12 @@ def _aggregate(
     agreement = majority_count / float(settings.samples)
     # A safe/unsafe tie has no majority; never let sample order decide.
     tied = counts.get("safe", 0) == counts.get("unsafe", 0)
+    # Guard against a non-finite/out-of-range threshold (e.g. constructed
+    # directly on Settings): a NaN threshold would make `<` fail open.
+    threshold = settings.agreement_threshold
+    threshold_ok = math.isfinite(threshold) and 0 < threshold <= 1.0
 
-    if tied or agreement < settings.agreement_threshold:
+    if tied or not threshold_ok or agreement < threshold:
         return JudgeResult(
             decision=_uncertain_decision(settings),
             reason=(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import tomllib
 from dataclasses import dataclass
@@ -55,6 +56,19 @@ def _clamp_samples(n: int) -> int:
     return max(3, min(5, n))
 
 
+def _validate_threshold(value: float, source: str) -> float:
+    """Reject an explicitly invalid agreement threshold instead of substituting.
+
+    A NaN or out-of-range threshold would otherwise make the judge's
+    `agreement < threshold` comparison fail open (NaN compares False).
+    Raising here lets the hook's top-level fail-closed path emit a deny
+    decision with exit 0 rather than silently judging on a default.
+    """
+    if not math.isfinite(value) or not 0 < value <= 1.0:
+        raise ValueError(f"invalid {source}: {value!r} is not a number in (0, 1]")
+    return value
+
+
 def _read_toml(path: Path) -> dict[str, Any]:
     if not path.is_file():
         return {}
@@ -81,12 +95,18 @@ def load_settings(
         or str(judge.get("tier", "standard"))
     )
     samples = int(os.getenv("SPEED_DIAL_SAMPLES", str(judge.get("samples", 5))))
-    agreement = float(
-        os.getenv(
-            "SPEED_DIAL_AGREEMENT_THRESHOLD",
-            str(judge.get("agreement_threshold", 0.8)),
+    env_threshold = os.getenv("SPEED_DIAL_AGREEMENT_THRESHOLD")
+    if env_threshold is not None:
+        agreement = _validate_threshold(
+            float(env_threshold), "SPEED_DIAL_AGREEMENT_THRESHOLD"
         )
-    )
+    elif "agreement_threshold" in judge:
+        agreement = _validate_threshold(
+            float(judge["agreement_threshold"]),
+            "agreement_threshold in the config file",
+        )
+    else:
+        agreement = 0.8
     timeout_ms = int(
         os.getenv("SPEED_DIAL_TIMEOUT_MS", str(judge.get("timeout_ms", 2500)))
     )
