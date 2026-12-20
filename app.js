@@ -71,23 +71,77 @@
     return Promise.resolve(fallbackCopy(text));
   }
 
-  document.querySelectorAll(".copy").forEach(function (button) {
-    button.addEventListener("click", function () {
-      var targetId = button.getAttribute("data-copy");
-      var target = targetId ? document.getElementById(targetId) : null;
-      if (!target) return;
-      copyText(target.textContent || "").then(function (ok) {
-        if (ok) {
-          var original = button.textContent;
-          button.textContent = "Copied";
-          var block = button.closest(".code-block");
-          var title = block ? block.querySelector(".code-title") : null;
-          announce("Copied " + (title ? title.textContent.toLowerCase() : "command") + " to clipboard.");
-          window.setTimeout(function () { button.textContent = original; }, 1800);
-        } else {
-          announce("Could not copy automatically — select the text and copy it manually.");
-        }
+  /* ---- Prefilter quick test (browser-only, prefilter-only) ---- */
+  function initQuickTest() {
+    var input = document.getElementById("qt-command");
+    var result = document.getElementById("qt-result");
+    var samples = document.querySelectorAll(".qt-sample");
+    if (!input || !result || typeof window.speedDialPrefilter === "undefined") return;
+
+    function el(tag, className, text) {
+      var node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = String(text);
+      return node;
+    }
+
+    function render() {
+      var command = input.value || "";
+      var hit = null;
+      if (command.trim()) {
+        hit = window.speedDialPrefilter.checkPrefilter({
+          tool_name: "Bash",
+          tool_input: { command: command },
+        });
+      }
+      result.textContent = "";
+      result.className = "qt-result";
+      if (!command.trim()) {
+        result.classList.add("qt-noinput");
+        result.textContent = "Enter a command or pick a sample to check it with the prefilter rules.";
+        return;
+      }
+      if (hit && hit.unsupported) {
+        result.classList.add("qt-unsupported");
+        result.appendChild(el("span", "qt-key", "decision"));
+        result.appendChild(el("span", "qt-val qt-val-none", "not evaluated here"));
+        result.appendChild(el("span", "qt-key", "reason"));
+        result.appendChild(el("span", "qt-val qt-reason", hit.reason));
+        return;
+      }
+      if (hit) {
+        result.classList.add("qt-hit");
+        result.appendChild(el("span", "qt-key", "decision"));
+        result.appendChild(el("span", "qt-val qt-val-deny", "would be denied"));
+        result.appendChild(el("span", "qt-key", "path"));
+        result.appendChild(el("span", "qt-val", "prefilter"));
+        result.appendChild(el("span", "qt-key", "category"));
+        result.appendChild(el("span", "qt-val", hit.category));
+        result.appendChild(el("span", "qt-key", "reason"));
+        result.appendChild(el("span", "qt-val qt-reason", hit.reason));
+      } else {
+        result.classList.add("qt-miss");
+        result.appendChild(el("span", "qt-key", "decision"));
+        result.appendChild(el("span", "qt-val qt-val-none", "no prefilter match"));
+        result.appendChild(el("span", "qt-key", "path"));
+        result.appendChild(el("span", "qt-val", "not decided here"));
+        result.appendChild(el("span", "qt-key", "reason"));
+        result.appendChild(el("span", "qt-val qt-reason",
+          "The prefilter has no opinion on this command. That does not mean it is safe — " +
+          "in the full product this call may go to the model judge, which this page does not include."));
+      }
+    }
+
+    input.addEventListener("input", render);
+    samples.forEach(function (button) {
+      button.addEventListener("click", function () {
+        input.value = button.getAttribute("data-sample") || "";
+        render();
+        input.focus();
       });
     });
-  });
+    render(); // initial state for the default sample
+  }
+
+  initQuickTest();
 })();
