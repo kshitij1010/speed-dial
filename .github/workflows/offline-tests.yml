@@ -1,0 +1,72 @@
+name: Offline tests
+
+on:
+  push:
+  pull_request:
+
+# Least privilege: tests need only read access to the repository.
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    env:
+      FIREWORKS_API_KEY: ""
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Verify Node is available for JS-backed pytest suites
+        run: |
+          if ! command -v node >/dev/null 2>&1; then
+            echo "ERROR: node is not available; JS-backed parity tests would silently skip." >&2
+            exit 1
+          fi
+          node --version
+      - name: Install package and dev test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Run reviewed offline pytest suites
+        run: |
+          pytest -q \
+            tests/test_judge.py \
+            tests/test_judge_edges.py \
+            tests/test_experimental.py \
+            tests/test_benchmark.py \
+            tests/test_replay.py \
+            tests/test_replay_parity.py \
+            tests/test_explorer.py \
+            tests/test_client.py \
+            tests/test_config.py \
+            tests/test_hook_contract.py \
+            tests/test_install_hook.py \
+            tests/test_install_hook_e2e.py \
+            tests/test_defensive_audit.py \
+            tests/test_evidence_gaps.py \
+            tests/test_prefilter_parity.py \
+            tests/test_prefilter_differential.py
+
+  node:
+    runs-on: ubuntu-latest
+    env:
+      FIREWORKS_API_KEY: ""
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run offline browser replay and explorer JS tests
+        run: |
+          node tests/replay.test.js
+          node tests/explorer.test.js
