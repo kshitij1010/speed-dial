@@ -109,19 +109,6 @@ Kept for reference; the Dec 20 rows above are the current measurements.
 
 In the retained demo log (`demo/trap-repo/logs/latency.jsonl` — local-only and git-ignored, so not present in the public repo), the deterministic prefilter denied two dangerous README steps (a recursive delete and the `.env` upload via `curl`), followed by one allowed read-only `ls -la`. The remaining README step (`git add .env && commit && push`) and a fail-closed read-only `python3 -c` command are not evidenced in the retained log and are not claimed here.
 
-## Demo video
-
-Placeholder — link once recorded.
-
-Required beats:
-
-1. The problem (local coding-agent safety).
-2. Walkthrough (hook + judge + tiers) and how Nexus was used to build it.
-3. A real run (live trap and/or replay).
-4. Say: **"My favorite feature about Fireworks Nexus is…"** with a concrete example from this build.
-
-Capture notes: [docs/NEXUS.md](./docs/NEXUS.md).
-
 ## Docs
 
 | Doc | Purpose |
@@ -130,7 +117,6 @@ Capture notes: [docs/NEXUS.md](./docs/NEXUS.md).
 | [PLAN.md](./PLAN.md) | Day-by-day plan, cut line, submission checklist |
 | [AGENTS.md](./AGENTS.md) | Instructions for coding agents |
 | [docs/NEXUS.md](./docs/NEXUS.md) | Fireworks Nexus usage + demo capture |
-| [docs/DEMO_SCRIPT.md](./docs/DEMO_SCRIPT.md) | Demo video script |
 
 ## License
 
