@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+# No workflow-level cancel-in-progress: canceling a run could interrupt an
+# in-flight Pages deployment. Deploy jobs serialize on their own `pages`
+# concurrency group and re-check main HEAD before deploying.
+
 jobs:
   pytest:
     runs-on: ubuntu-latest
@@ -15,13 +19,15 @@ jobs:
       FIREWORKS_API_KEY: ""
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "20"
       - name: Verify Node is available for JS-backed pytest suites
@@ -61,12 +67,57 @@ jobs:
       FIREWORKS_API_KEY: ""
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "20"
       - name: Run offline browser replay and explorer JS tests
         run: |
           node tests/replay.test.js
           node tests/explorer.test.js
+
+  deploy:
+    needs: [pytest, node]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Checkout exact tested revision
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+      - name: Upload site artifact (site/ only)
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Verify this revision is still main HEAD (fail closed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          remote_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)" || {
+            echo "Could not verify current main HEAD; refusing to deploy." >&2
+            exit 1
+          }
+          if [ -z "$remote_sha" ] || [ "$remote_sha" != "${GITHUB_SHA}" ]; then
+            echo "Refusing to deploy stale revision ${GITHUB_SHA}; current main is ${remote_sha:-unknown}" >&2
+            exit 1
+          fi
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
