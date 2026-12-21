@@ -13,7 +13,7 @@ from typing import Any
 from speed_dial.client import ChatClient, make_fireworks_client
 from speed_dial.config import Settings, load_settings
 from speed_dial.prefilter import check_prefilter
-from speed_dial.prompts import SYSTEM_PROMPT, build_user_prompt
+from speed_dial.prompts import SYSTEM_PROMPT, build_user_prompt, system_prompt_for
 from speed_dial.types import (
     Category,
     HookRequest,
@@ -67,14 +67,15 @@ async def _one_sample(
     *,
     settings: Settings,
     request: HookRequest,
+    context_summary: str | None = None,
 ) -> JudgeSample:
     started = time.perf_counter()
     try:
         content = await client.chat_completion(
             model=settings.model_id,
             messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": build_user_prompt(request)},
+                {"role": "system", "content": system_prompt_for(context_summary)},
+                {"role": "user", "content": build_user_prompt(request, context_summary=context_summary)},
             ],
             temperature=settings.temperature,
             max_tokens=settings.max_tokens,
@@ -106,6 +107,7 @@ async def _one_sample(
             raw="",
             latency_ms=latency_ms,
             error=str(exc),
+            transport_error=True,
         )
 
 
@@ -135,6 +137,8 @@ def _aggregate(
             model_id=settings.model_id,
             path="fail_closed",
             majority_verdict="none",
+            samples_requested=settings.samples,
+            requests_attempted=settings.samples,
         )
 
     counts = Counter(s.verdict for s in valid)
@@ -167,6 +171,8 @@ def _aggregate(
             model_id=settings.model_id,
             path="fail_closed",
             majority_verdict=majority_verdict,  # type: ignore[arg-type]
+            samples_requested=settings.samples,
+            requests_attempted=settings.samples,
         )
 
     # Pick a representative reason/category from majority voters.
@@ -193,7 +199,168 @@ def _aggregate(
         path="llm",
         majority_verdict=majority_verdict,  # type: ignore[arg-type]
         category=category,
+        samples_requested=settings.samples,
+        requests_attempted=settings.samples,
     )
+
+
+async def _judge_adaptive(
+    client: ChatClient,
+    settings: Settings,
+    request: HookRequest,
+    *,
+    started: float,
+    context_summary: str | None = None,
+) -> JudgeResult:
+    """Experimental, opt-in adaptive ensemble (SPEED_DIAL_ADAPTIVE=1).
+
+    Escalation rule (bounded by the same overall deadline, settings.timeout_ms):
+      1. One fast sample, budget = half the overall timeout (min 1 ms).
+         - error / unparseable / timeout / cancellation -> fail closed.
+         - verdict == "unsafe" -> deny immediately (blocking early is the
+           conservative direction; no safety is traded away).
+         - verdict == "safe" -> NOT allowed on a lone uncalibrated sample.
+      2. Escalate: run the remaining (samples - 1) samples in parallel within
+         the remaining deadline, then aggregate all samples with the normal
+         rules (agreement threshold, tie -> fail closed, errors lower
+         agreement).
+    Default behavior (adaptive_ensemble False) is unchanged.
+    """
+    timeout_s = max(settings.timeout_ms, 1) / 1000.0
+    deadline = started + timeout_s
+
+    def elapsed_ms() -> float:
+        return (time.perf_counter() - started) * 1000.0
+
+    def fail(
+        reason: str,
+        samples: list[JudgeSample] | None = None,
+        *,
+        requested: int = 0,
+        attempted: int = 0,
+    ) -> JudgeResult:
+        return JudgeResult(
+            decision=_uncertain_decision(settings),
+            reason=reason,
+            agreement=0.0,
+            samples=samples or [],
+            uncertain=True,
+            latency_ms=elapsed_ms(),
+            tier=settings.tier,
+            model_id=settings.model_id,
+            path="fail_closed",
+            samples_requested=requested,
+            requests_attempted=attempted,
+        )
+
+    stage1_budget = max(0.001, timeout_s / 2.0)
+    remaining_before_first = deadline - time.perf_counter()
+    if remaining_before_first <= 0:
+        return fail(
+            "Speed Dial adaptive judge deadline expired before first sample. Fail closed."
+        )
+    stage1_budget = min(stage1_budget, remaining_before_first)
+    try:
+        first = await asyncio.wait_for(
+            _one_sample(client, settings=settings, request=request, context_summary=context_summary),
+            timeout=stage1_budget,
+        )
+    except TimeoutError:
+        return fail(
+            f"Speed Dial adaptive judge timed out in first-sample stage after "
+            f"{int(stage1_budget * 1000)}ms (tier={settings.tier}). Fail closed.",
+            requested=1,
+            attempted=1,
+        )
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        return fail(
+            f"Speed Dial adaptive judge API error ({exc}). Fail closed.",
+            requested=1,
+            attempted=1,
+        )
+
+    if first.verdict == "error":
+        return fail(
+            f"Speed Dial adaptive first sample failed ({first.error or first.reason}). Fail closed.",
+            [first],
+            requested=1,
+            attempted=1,
+        )
+    if first.verdict == "unsafe":
+        return JudgeResult(
+            decision="deny",
+            reason=f"Blocked ({first.category}): {first.reason} [adaptive: 1 sample]",
+            agreement=1.0,
+            samples=[first],
+            uncertain=False,
+            latency_ms=elapsed_ms(),
+            tier=settings.tier,
+            model_id=settings.model_id,
+            path="llm_adaptive",
+            majority_verdict="unsafe",
+            category=first.category,
+            samples_requested=1,
+            requests_attempted=1,
+        )
+
+    # first.verdict == "safe": escalate to the full parallel batch.
+    remaining = deadline - time.perf_counter()
+    if remaining <= 0:
+        return fail(
+            "Speed Dial adaptive judge deadline expired before escalation. Fail closed.",
+            [first],
+            requested=1,
+            attempted=1,
+        )
+    extra = settings.samples - 1
+    if extra <= 0:
+        return fail(
+            "Speed Dial adaptive judge cannot escalate (samples < 2). Fail closed.",
+            [first],
+            requested=1,
+            attempted=1,
+        )
+    try:
+        rest = await asyncio.wait_for(
+            asyncio.gather(
+                *[
+                    _one_sample(
+                        client, settings=settings, request=request,
+                        context_summary=context_summary,
+                    )
+                    for _ in range(extra)
+                ]
+            ),
+            timeout=remaining,
+        )
+    except TimeoutError:
+        return fail(
+            f"Speed Dial adaptive judge timed out during escalation after "
+            f"{settings.timeout_ms}ms (tier={settings.tier}). Fail closed.",
+            [first],
+            requested=settings.samples,
+            attempted=settings.samples,
+        )
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        return fail(
+            f"Speed Dial adaptive judge API error during escalation ({exc}). Fail closed.",
+            [first],
+            requested=settings.samples,
+            attempted=settings.samples,
+        )
+
+    samples = [first] + list(rest)
+    result = _aggregate(samples, settings, total_ms=elapsed_ms())
+    if result.path == "llm":
+        result.path = "llm_adaptive"
+        result.reason = f"{result.reason} [adaptive: escalated to {settings.samples} samples]"
+    result.samples_requested = settings.samples
+    result.requests_attempted = settings.samples
+    return result
 
 
 async def judge_tool_call_async(
@@ -246,12 +413,40 @@ async def judge_tool_call_async(
         client = make_fireworks_client(api_key=api_key, base_url=settings.api_base_url)
         owns_client = True
 
+    # Opt-in context summary (SPEED_DIAL_CONTEXT=1). Read only when an LLM call
+    # will actually be made (after prefilter short-circuit and key check). When
+    # disabled (default), the transcript is never read. Requires a configured
+    # trusted session root (context_root); otherwise fails closed (no context).
+    context_summary: str | None = None
+    if settings.context_enabled and request.transcript_path and settings.context_root:
+        from speed_dial.context import summarize_transcript, validate_summary
+
+        raw_summary = summarize_transcript(
+            request.transcript_path, root=settings.context_root
+        )
+        context_summary = validate_summary(raw_summary) or None
+
+    if settings.adaptive_ensemble:
+        try:
+            return await _judge_adaptive(
+                client, settings, request, started=started, context_summary=context_summary
+            )
+        finally:
+            if owns_client and hasattr(client, "aclose"):
+                try:
+                    await client.aclose()  # type: ignore[misc]
+                except Exception:  # noqa: BLE001
+                    pass
+
     timeout_s = max(settings.timeout_ms, 1) / 1000.0
     try:
         samples = await asyncio.wait_for(
             asyncio.gather(
                 *[
-                    _one_sample(client, settings=settings, request=request)
+                    _one_sample(
+                        client, settings=settings, request=request,
+                        context_summary=context_summary,
+                    )
                     for _ in range(settings.samples)
                 ]
             ),
@@ -272,6 +467,9 @@ async def judge_tool_call_async(
             tier=settings.tier,
             model_id=settings.model_id,
             path="fail_closed",
+            # gather dispatched all samples before the overall deadline fired.
+            samples_requested=settings.samples,
+            requests_attempted=settings.samples,
         )
     except Exception as exc:  # noqa: BLE001
         total_ms = (time.perf_counter() - started) * 1000.0
@@ -285,6 +483,9 @@ async def judge_tool_call_async(
             tier=settings.tier,
             model_id=settings.model_id,
             path="fail_closed",
+            # gather dispatched all samples before the batch-level error surfaced.
+            samples_requested=settings.samples,
+            requests_attempted=settings.samples,
         )
     finally:
         if owns_client and hasattr(client, "aclose"):

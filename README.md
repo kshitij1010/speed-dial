@@ -31,6 +31,8 @@ It runs as a plain Claude Code PreToolUse hook on your machine, with no AWS setu
 5. **Fail closed** on timeout, API error, missing key, or agreement below threshold (default mode: `deny`, configurable to `ask`).
 6. Judged decisions are logged as JSONL (timestamp, tool, decision, path, agreement, per-sample verdicts, latency ms, tier/model). A decision emitted after a config-load failure (top-level fail-closed) cannot be logged, since no settings — including the log path — are available at that point.
 
+**Context caveat:** by default the judge sees only the pending tool call — not the conversation transcript. An experimental, **off-by-default** opt-in (`SPEED_DIAL_CONTEXT=1` plus a configured trusted `SPEED_DIAL_CONTEXT_ROOT`) can attach a minimized, fixed-vocabulary summary of prior tool calls (categories/actions/decisions only) to the Fireworks judge prompt; see [docs/EXPERIMENTAL.md](./docs/EXPERIMENTAL.md). With the flag off, the transcript is never read.
+
 **Speed tiers (configurable):**
 
 | Tier | Target | Model ID (in `config/default.toml`) |

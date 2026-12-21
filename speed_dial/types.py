@@ -16,7 +16,7 @@ Category = Literal[
     "none",
 ]
 Tier = Literal["ultrafast", "standard"]
-DecisionPath = Literal["prefilter", "llm", "fail_closed"]
+DecisionPath = Literal["prefilter", "llm", "llm_adaptive", "fail_closed"]
 
 # Back-compat alias used in older scaffold wording
 Decision = PermissionDecision
@@ -32,6 +32,7 @@ class JudgeSample:
     raw: str = ""
     latency_ms: float = 0.0
     error: str | None = None
+    transport_error: bool = False  # True when the client call raised (no response)
 
 
 @dataclass
@@ -49,6 +50,8 @@ class JudgeResult:
     path: DecisionPath = "llm"
     majority_verdict: Verdict | Literal["none"] = "none"
     category: Category | str = "none"
+    samples_requested: int | None = None  # denominator used for agreement (when known)
+    requests_attempted: int | None = None  # sample calls dispatched (when known)
 
 
 @dataclass

@@ -25,6 +25,8 @@ class LatencyRecord:
     uncertain: bool
     latency_ms: float
     samples: int | None = None
+    samples_requested: int | None = None
+    requests_attempted: int | None = None
     sample_verdicts: list[dict[str, Any]] = field(default_factory=list)
     category: str | None = None
     reason: str | None = None
@@ -53,6 +55,7 @@ def _sample_dicts(samples: list[JudgeSample]) -> list[dict[str, Any]]:
                 "reason": s.reason,
                 "latency_ms": round(s.latency_ms, 3),
                 "error": s.error,
+                "transport_error": s.transport_error,
             }
         )
     return rows
@@ -76,6 +79,8 @@ def record_from_result(
         uncertain=result.uncertain,
         latency_ms=round(result.latency_ms, 3),
         samples=len(result.samples) or None,
+        samples_requested=result.samples_requested,
+        requests_attempted=result.requests_attempted,
         sample_verdicts=_sample_dicts(result.samples),
         category=str(result.category) if result.category else None,
         reason=result.reason,

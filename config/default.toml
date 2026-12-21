@@ -17,6 +17,9 @@ uncertain_mode = "deny"
 prefilter_enabled = true
 # When true, always call the LLM even if prefilter matches (demo latency path)
 force_llm = false
+# Experimental opt-ins (see docs/EXPERIMENTAL.md) — off by default
+adaptive_ensemble = false
+context_enabled = false
 
 [models]
 # Confirmed Fireworks model IDs (docs.fireworks.ai / serverless modes).

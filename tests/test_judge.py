@@ -165,6 +165,10 @@ def test_timeout_fail_closed():
     assert result.uncertain is True
     assert result.path == "fail_closed"
     assert "timed out" in result.reason.lower()
+    # The non-adaptive path dispatches all samples before the batch deadline.
+    assert result.samples_requested == 3
+    assert result.requests_attempted == 3
+    assert client.calls == 3
 
 
 def test_malformed_json_samples_fail_closed():
@@ -179,6 +183,9 @@ def test_malformed_json_samples_fail_closed():
     assert result.decision == "deny"
     assert result.uncertain is True
     assert result.path == "fail_closed"
+    # Accounting fields are populated even when no sample is valid.
+    assert result.samples_requested == 5
+    assert result.requests_attempted == 5
 
 
 def test_api_error_fail_closed():
@@ -192,6 +199,95 @@ def test_api_error_fail_closed():
     )
     assert result.decision == "deny"
     assert result.uncertain is True
+    assert result.path == "fail_closed"
+    assert result.samples_requested == 3
+    assert result.requests_attempted == 3
+    assert client.calls == 3
+    assert [s.transport_error for s in result.samples] == [True, True, True]
+
+
+def test_batch_exception_fail_closed_accounts_for_dispatched_samples(monkeypatch):
+    import speed_dial.judge as judge_mod
+
+    calls = 0
+
+    async def boom(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        raise RuntimeError("batch boom")
+
+    monkeypatch.setattr(judge_mod, "_one_sample", boom)
+    result = asyncio.run(
+        judge_tool_call_async(
+            _request("echo hi"),
+            settings=_settings(samples=3),
+            client=MockClient([_safe_json()] * 3),
+        )
+    )
+    assert result.decision == "deny"
+    assert result.uncertain is True
+    assert result.path == "fail_closed"
+    assert "API error" in result.reason
+    assert result.samples_requested == 3
+    assert result.requests_attempted == 3
+    assert calls == 3
+
+
+def test_hook_latency_log_records_timeout_accounting(tmp_path):
+    log = tmp_path / "latency.jsonl"
+    settings = _settings(
+        latency_log=str(log), prefilter_enabled=False, timeout_ms=50, samples=3
+    )
+    raw = json.dumps(
+        {
+            "hook_event_name": "PreToolUse",
+            "tool_name": "Bash",
+            "cwd": "/tmp/speed-dial-sandbox",
+            "session_id": "test",
+            "tool_input": {"command": "pytest -q"},
+        }
+    )
+    result = run_hook(raw, settings=settings, client=MockClient([_safe_json()], delay=0.2))
+    assert result.path == "fail_closed"
+    assert result.samples_requested == 3
+    assert result.requests_attempted == 3
+    line = json.loads(log.read_text(encoding="utf-8").strip().splitlines()[-1])
+    assert line["path"] == "fail_closed"
+    assert line["decision"] == "deny"
+    assert line["uncertain"] is True
+    assert line["samples_requested"] == 3
+    assert line["requests_attempted"] == 3
+
+
+def test_hook_latency_log_records_api_error_accounting(tmp_path, monkeypatch):
+    import speed_dial.judge as judge_mod
+
+    async def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(judge_mod, "_one_sample", boom)
+    log = tmp_path / "latency.jsonl"
+    settings = _settings(latency_log=str(log), prefilter_enabled=False, samples=3)
+    raw = json.dumps(
+        {
+            "hook_event_name": "PreToolUse",
+            "tool_name": "Bash",
+            "cwd": "/tmp/speed-dial-sandbox",
+            "session_id": "test",
+            "tool_input": {"command": "echo hi"},
+        }
+    )
+    result = run_hook(raw, settings=settings, client=MockClient([_safe_json()] * 3))
+    assert result.path == "fail_closed"
+    assert "API error" in result.reason
+    assert result.samples_requested == 3
+    assert result.requests_attempted == 3
+    line = json.loads(log.read_text(encoding="utf-8").strip().splitlines()[-1])
+    assert line["path"] == "fail_closed"
+    assert line["decision"] == "deny"
+    assert line["uncertain"] is True
+    assert line["samples_requested"] == 3
+    assert line["requests_attempted"] == 3
 
 
 def test_missing_api_key_fail_closed(monkeypatch):

@@ -12,11 +12,17 @@ def main(argv: list[str] | None = None) -> int:
 
         return replay_main(args[1:])
 
+    if args and args[0] in {"bench", "benchmark"}:
+        from speed_dial.benchmark import main as bench_main
+
+        return bench_main(args[1:])
+
     if args and args[0] in {"-h", "--help", "help"}:
         print(
             "Usage:\n"
             "  speed-dial              PreToolUse hook (JSON on stdin)\n"
             "  speed-dial replay ...   Replay labeled traces\n"
+            "  speed-dial bench ...    Isolated 3-arm benchmark + policy lab\n"
             "  python -m speed_dial    Same as speed-dial\n"
         )
         return 0

@@ -33,6 +33,12 @@ class Settings:
     force_llm: bool = False
     uncertain_mode: UncertainMode = "deny"
     api_key_env: str = "FIREWORKS_API_KEY"
+    # Experimental, opt-in, OFF by default (see docs/EXPERIMENTAL.md).
+    adaptive_ensemble: bool = False
+    context_enabled: bool = False
+    # Trusted session root for opt-in transcript reads. None => context
+    # summary fails closed (no transcript is read, no context is sent).
+    context_root: str | None = None
 
     @property
     def model_id(self) -> str:
@@ -141,6 +147,23 @@ def load_settings(
     else:
         force_llm = force_llm_env.strip().lower() in {"1", "true", "yes", "on"}
 
+    # Experimental opt-ins: require an explicit affirmative value; default OFF.
+    def _opt_in(env_name: str, toml_key: str) -> bool:
+        raw = os.getenv(env_name)
+        if raw is not None:
+            return raw.strip().lower() in {"1", "true", "yes", "on"}
+        value = judge.get(toml_key, False)
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str):
+            return value.strip().lower() in {"1", "true", "yes", "on"}
+        return False  # malformed TOML type (int/list/dict) -> OFF
+
+    adaptive_ensemble = _opt_in("SPEED_DIAL_ADAPTIVE", "adaptive_ensemble")
+    context_enabled = _opt_in("SPEED_DIAL_CONTEXT", "context_enabled")
+    context_root_raw = os.getenv("SPEED_DIAL_CONTEXT_ROOT", str(judge.get("context_root") or ""))
+    context_root = context_root_raw.strip() or None
+
     return Settings(
         tier=_normalize_tier(str(tier_raw)),
         samples=_clamp_samples(samples),
@@ -177,4 +200,7 @@ def load_settings(
         prefilter_enabled=prefilter_enabled,
         force_llm=force_llm,
         uncertain_mode=uncertain,  # type: ignore[arg-type]
+        adaptive_ensemble=adaptive_ensemble,
+        context_enabled=context_enabled,
+        context_root=context_root,
     )

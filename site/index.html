@@ -9,6 +9,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <script src="prefilter.js" defer></script>
+  <script src="replay.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -33,6 +34,7 @@
           <li><a href="#paths">Paths</a></li>
           <li><a href="#evidence">Evidence</a></li>
           <li><a href="#quicktest">Quick test</a></li>
+          <li><a href="#replay">Replay</a></li>
           <li><a href="#limits">Limits</a></li>
           <li><a href="#install">Install</a></li>
           <li><a href="explorer.html">Log explorer</a></li>
@@ -308,7 +310,7 @@
                     <li>3–5 parallel samples (clamped, default 5)</li>
                     <li>Structured JSON verdict: <code>safe</code> or <code>unsafe</code> + category + reason</li>
                     <li>Majority wins only if agreement meets the threshold</li>
-                    <li>Sees the pending tool call, not the conversation transcript</li>
+                    <li>Sees the pending tool call, not the conversation transcript (an experimental, off-by-default opt-in can attach a minimized fixed-vocabulary prior-call summary — category, coarse action and prior decision — only when a trusted transcript root is configured)</li>
                   </ul>
                   <p class="panel-foot">Recorded (best-effort) as <code>path=llm</code> on <code>allow</code> / <code>deny</code> — or fail-closed on timeout, error, or low agreement. Logging is not guaranteed.</p>
                 </div>
@@ -479,11 +481,58 @@ threshold:         0.80   → allow</code></pre>
       </div>
     </section>
 
-    <!-- 06 LIMITS -->
-    <section class="section" id="limits" aria-labelledby="limits-title">
+    <!-- 06 REPLAY -->
+    <section class="section section-tint" id="replay" aria-labelledby="replay-title">
       <div class="wrap sheet">
         <aside class="margin" aria-hidden="true">
           <span class="sec-num">06</span>
+          <span class="sec-label">Recorded replay</span>
+        </aside>
+        <div class="body">
+          <p class="dateline"><span>REPLAY</span><span aria-hidden="true">·</span><span>synthetic</span><span aria-hidden="true">·</span><span>local-only</span></p>
+          <h2 id="replay-title">Replay recorded vote vectors — offline, not a live judge.</h2>
+          <p class="lede">
+            Pick one of six recorded synthetic vote vectors from the 34-case holdout comparison and see its
+            <strong>derived replay outcome</strong>. The votes were recorded earlier against the standard tier; this
+            page only applies the documented aggregation rule to those fixed votes in your browser to recompute a
+            derived replay outcome — it is not a recorded final verdict. <strong>No model is called, no command is
+            executed, and this is not a live judge or safety verdict.</strong>
+          </p>
+          <p class="qt-scope" role="note">
+            <strong>What this is:</strong> a REPLAY of recorded, synthetic votes — a small curated fixture, not the
+            whole holdout report. <strong>What it is not:</strong> the Python hook, the model judge, a browser
+            prefilter run, or live protection. The browser quick test above is a separate JavaScript port of the
+            prefilter only; the Python hook remains authoritative for real decisions.
+          </p>
+
+          <div class="replay" role="group" aria-labelledby="replay-cases-title">
+            <h3 id="replay-cases-title" class="replay-h3">Choose a recorded case</h3>
+            <div id="replay-cases" class="replay-cases" role="radiogroup" aria-label="Recorded synthetic cases"></div>
+            <p id="replay-status" class="replay-status" role="status" aria-live="polite"></p>
+            <div id="replay-detail" class="replay-detail"></div>
+          </div>
+
+          <p class="fineprint">
+            <strong>Provenance and limits.</strong> The six vectors are a curated, sanitized subset of a recorded
+            synthetic holdout vote capture (standard tier, 5-sample production arm plus 1-sample arm), verified against
+            the synthetic case definitions. Vote order, counts, errors, labels and expected decisions are preserved
+            verbatim; case numbers are local indices into the synthetic holdout file. The decision shown is a
+            <strong>derived replay outcome</strong> recomputed from the recorded votes with the documented aggregation
+            rule, not a recorded final verdict. Case titles and descriptions are neutral paraphrases, not the original
+            trace text — raw trace commands, paths, session IDs and model reasoning are omitted. No raw report, private
+            path or session identifier is included. Agreement is the majority count divided by samples requested;
+            errors lower agreement and never produce an allow; a tie, low agreement, or no valid samples fails closed
+            to <code>deny</code>. This fixture is illustrative, not a full benchmark result, and adds no safety claim.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07 LIMITS -->
+    <section class="section" id="limits" aria-labelledby="limits-title">
+      <div class="wrap sheet">
+        <aside class="margin" aria-hidden="true">
+          <span class="sec-num">07</span>
           <span class="sec-label">Limits</span>
         </aside>
         <div class="body">
@@ -499,7 +548,7 @@ threshold:         0.80   → allow</code></pre>
             </div>
             <div>
               <dt>Sees the call, not the transcript</dt>
-              <dd>The judge prompt includes the pending tool call and context fields; it does not read the conversation transcript, so injection context must be inferred from the call itself.</dd>
+              <dd>By default the judge prompt includes the pending tool call and context fields; it does not read the conversation transcript, so injection context must be inferred from the call itself. An experimental, off-by-default opt-in (<code>SPEED_DIAL_CONTEXT=1</code>) can attach a minimized prior-call summary to the Fireworks prompt — a fixed vocabulary of semantic category, coarse action class and prior decision, never raw tool names, commands or file paths — and only reads a transcript that resolves inside a configured trusted transcript root (<code>SPEED_DIAL_CONTEXT_ROOT</code>); without a trusted root the summary stays empty and no transcript is read.</dd>
             </div>
             <div>
               <dt>Logging is best-effort</dt>
@@ -518,11 +567,11 @@ threshold:         0.80   → allow</code></pre>
       </div>
     </section>
 
-    <!-- 06 INSTALL -->
+    <!-- 08 INSTALL -->
     <section class="section section-tint" id="install" aria-labelledby="install-title">
       <div class="wrap sheet">
         <aside class="margin" aria-hidden="true">
-          <span class="sec-num">07</span>
+          <span class="sec-num">08</span>
           <span class="sec-label">Install</span>
         </aside>
         <div class="body">
